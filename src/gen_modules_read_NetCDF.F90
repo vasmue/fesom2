@@ -108,6 +108,10 @@ subroutine read_other_NetCDF(file, vari, itime, model_2Darray, check_dummy, do_o
   end if
   call MPI_BCast(ncdata, lonlen*latlen, MPI_DOUBLE_PRECISION, 0, MPI_COMM_FESOM, ierror)
   call MPI_BCast(miss,               1, MPI_DOUBLE_PRECISION, 0, MPI_COMM_FESOM, ierror)
+  
+  !FIX by V. Mueller: ensure longitudes are in [0,360] and sorted consistently with ncdata -> otherwise 2D interpolation crashes
+  call sort_lon_field(lon, ncdata)  
+  
   !write(*,*)'miss', miss
   !write(*,*)'raw',minval(ncdata),maxval(ncdata)
   ncdata_temp=ncdata
@@ -287,6 +291,10 @@ subroutine read_surf_hydrography_NetCDF(file, vari, itime, model_2Darray, partit
   end if
   call MPI_BCast(ncdata, lonlen*latlen, MPI_DOUBLE_PRECISION, 0, MPI_COMM_FESOM, ierror)
   call MPI_BCast(miss,               1, MPI_DOUBLE_PRECISION, 0, MPI_COMM_FESOM, ierror)
+  
+  !FIX by V. Mueller: ensure longitudes are in [0,360] and sorted consistently with ncdata -> otherwise 2D interpolation crashes
+  call sort_lon_field(lon, ncdata)
+
   ! the next step is to interpolate data to model grids
   ! model grid coordinates
   num=myDim_nod2d+eDim_nod2d
@@ -364,4 +372,69 @@ subroutine read_2ddata_on_grid_NetCDF(file, vari, itime, model_2Darray, partit, 
   call MPI_BCast(ncdata, nod2D, MPI_DOUBLE_PRECISION, 0, MPI_COMM_FESOM, ierror)
   model_2Darray=ncdata(myList_nod2D) 
 end subroutine read_2ddata_on_grid_NetCDF
+!
+!-----------------------------------------------------------------------
+!
+subroutine sort_lon_field(lon, ncdata)
+  ! Ensure lon is in [0,360] and strictly nondecreasing,
+  ! reordering the first dimension of ncdata consistently
+  ! otherwise error in 2D interpolation
+  ! coded by V. Mueller and ChatGPT
+  ! reviewed by ???
+  !
+
+  use, intrinsic :: ISO_FORTRAN_ENV, only: real64
+  implicit none
+  real(real64), intent(inout) :: lon(:)
+  real(real64), intent(inout) :: ncdata(:,:)
+  integer :: n, i, j, lonlen
+  real(real64) :: temp
+  real(real64), allocatable :: lon_sorted(:)
+  integer, allocatable :: idx(:)
+  real(real64), allocatable :: ncdata_temp(:,:)
+
+  lonlen = size(lon)
+  allocate(lon_sorted(lonlen), idx(lonlen))
+  allocate(ncdata_temp(size(ncdata,1), size(ncdata,2)))
+
+  ! Ensure all longitudes are in [0, 360)
+  do n=1, lonlen
+     if (lon(n) < 0.0_real64) lon(n) = lon(n) + 360.0_real64
+     if (lon(n) >= 360.0_real64) lon(n) = lon(n) - 360.0_real64
+  end do
+
+  ! Initialize indices
+  do n=1, lonlen
+     idx(n) = n
+     lon_sorted(n) = lon(n)
+  end do
+
+  ! Simple insertion sort (or use any sorting routine)
+  do i = 2, lonlen
+     temp = lon_sorted(i)
+     j = i - 1
+     do while (j >= 1 .and. lon_sorted(j) > temp)
+        lon_sorted(j+1) = lon_sorted(j)
+        idx(j+1) = idx(j)
+        j = j - 1
+     end do
+     lon_sorted(j+1) = temp
+     idx(j+1) = i
+  end do
+
+  ! Reorder lon
+  lon = lon_sorted
+
+  ! Reorder ncdata columns to match new lon
+  do j=1, size(ncdata,2)
+     do i=1, lonlen
+        ncdata_temp(i,j) = ncdata(idx(i), j)
+     end do
+  end do
+
+  ncdata = ncdata_temp
+
+  deallocate(lon_sorted, idx, ncdata_temp)
+end subroutine sort_lon_field
+
 end module g_read_other_NetCDF

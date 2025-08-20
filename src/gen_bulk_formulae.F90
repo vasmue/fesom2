@@ -359,7 +359,8 @@ subroutine cal_wind_drag_coeff(partit)
 !$OMP PARALLEL DO DEFAULT(SHARED) PRIVATE(i, ws)
   do i=1,partit%myDim_nod2d+partit%eDim_nod2d    
      ws=sqrt(u_wind(i)**2+v_wind(i)**2)
-     cd_atm_ice_arr(i)=(1.1_WP+0.04_WP*ws)*1.0e-3_WP
+     !cd_atm_ice_arr(i)=(1.1_WP+0.04_WP*ws)*1.0e-3_WP
+     cd_atm_ice_arr(i)=(1.1_WP+0.06_WP*ws)*1.0e-3_WP !Test by Vasco Mueller June 2025
   end do
 !$OMP END PARALLEL DO
 end subroutine cal_wind_drag_coeff
