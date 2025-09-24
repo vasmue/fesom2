@@ -3,6 +3,9 @@
 General configuration (namelist.config)
 ***************************************
 
+Vasco is not happy.
+It should be updated!!!
+
 General configuation is defined in the ``namelist.conf``. Here you define time stepping and restart frequency, details of the ALE and mesh geometry.
 
 Sections of the namelist
